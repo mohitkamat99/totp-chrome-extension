@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOTP Algorithm Debugger</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 1000px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 20px;
+    }
+
+    .input-group {
+      margin-bottom: 15px;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 5px;
+      font-weight: 600;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      font-family: monospace;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    .result {
+      background: #f0f9ff;
+      border: 1px solid #0ea5e9;
+      padding: 15px;
+      border-radius: 6px;
+      margin: 10px 0;
+      font-family: monospace;
+    }
+
+    .error {
+      background: #fef2f2;
+      border: 1px solid #ef4444;
+      color: #dc2626;
+    }
+
+    .success {
+      background: #f0fdf4;
+      border: 1px solid #22c55e;
+      color: #16a34a;
+    }
+
+    .code-display {
+      font-size: 32px;
+      font-weight: bold;
+      text-align: center;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      margin: 10px 0;
+      font-family: 'Courier New', monospace;
+      letter-spacing: 2px;
+    }
+
+    .debug-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+    }
+
+    .debug-table th,
+    .debug-table td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: left;
+      font-family: monospace;
+    }
+
+    .debug-table th {
+      background: #f5f5f5;
+    }
+
+    .live-updates {
+      position: sticky;
+      top: 20px;
+    }
+  </style>
+</head>
+
+<body>
+  <h1>🔐 TOTP Algorithm Debugger</h1>
+
+  <div class="grid">
+    <div class="container">
+      <h2>Input Parameters</h2>
+
+      <div class="input-group">
+        <label>Secret Key (Base32):</label>
+        <input type="text" id="secret" value="JBSWY3DPEHPK3PXP" placeholder="Enter base32 secret">
+        <small>Default is RFC 6238 test vector</small>
+      </div>
+
+      <div class="input-group">
+        <label>Time Step (seconds):</label>
+        <input type="number" id="timestep" value="30" min="1" max="300">
+      </div>
+
+      <div class="input-group">
+        <label>Test Time (Unix timestamp):</label>
+        <input type="number" id="testtime" placeholder="Leave blank for current time">
+        <small>Optional: Test with specific time</small>
+      </div>
+
+      <button onclick="generateDebugTOTP()">Generate TOTP</button>
+      <button onclick="startLiveMode()">Start Live Mode</button>
+      <button onclick="stopLiveMode()">Stop Live Mode</button>
+    </div>
+
+    <div class="container live-updates">
+      <h2>Live TOTP Display</h2>
+
+      <div class="code-display" id="live-code">------</div>
+
+      <div id="live-info" class="result">
+        <div>Status: <span id="status">Stopped</span></div>
+        <div>Time remaining: <span id="remaining">--</span>s</div>
+        <div>Current time: <span id="current-time">--</span></div>
+        <div>Time step: <span id="time-step">--</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <h2>Debug Information</h2>
+    <div id="debug-output">Click "Generate TOTP" to see debug information</div>
+  </div>
+
+  <div class="container">
+    <h2>Test Vectors</h2>
+    <p>Use these known test vectors to verify your implementation:</p>
+
+    <table class="debug-table">
+      <thead>
+        <tr>
+          <th>Secret</th>
+          <th>Time</th>
+          <th>Expected Code</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>JBSWY3DPEHPK3PXP</td>
+          <td>1111111109</td>
+          <td>081804</td>
+          <td><button onclick="testVector('JBSWY3DPEHPK3PXP', 1111111109, '081804')">Test</button></td>
+        </tr>
+        <tr>
+          <td>JBSWY3DPEHPK3PXP</td>
+          <td>1234567890</td>
+          <td>005924</td>
+          <td><button onclick="testVector('JBSWY3DPEHPK3PXP', 1234567890, '005924')">Test</button></td>
+        </tr>
+        <tr>
+          <td>JBSWY3DPEHPK3PXP</td>
+          <td>2000000000</td>
+          <td>279037</td>
+          <td><button onclick="testVector('JBSWY3DPEHPK3PXP', 2000000000, '279037')">Test</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    // TOTP Implementation
+    class TOTPDebugger {
+      // Convert base32 string to bytes
+      base32ToBytes(base32) {
+        const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567";
+        const cleanInput = base32.replace(/[=\s]/g, "").toUpperCase();
+
+        const bytes = [];
+        let bits = 0;
+        let value = 0;
+
+        for (let i = 0; i < cleanInput.length; i++) {
+          const char = cleanInput[i];
+          const index = alphabet.indexOf(char);
+
+          if (index === -1) continue;
+
+          value = (value << 5) | index;
+          bits += 5;
+
+          if (bits >= 8) {
+            bytes.push((value >>> (bits - 8)) & 255);
+            bits -= 8;
+          }
+        }
+
+        return new Uint8Array(bytes);
+      }
+
+      // Generate TOTP with debug info
+      async generateTOTP(secret, timeStep = 30, testTime = null) {
+        const epoch = testTime || Math.floor(Date.now() / 1000);
+        const counter = Math.floor(epoch / timeStep);
+
+        // Convert base32 secret to bytes
+        const secretBytes = this.base32ToBytes(secret);
+
+        // Convert counter to 8-byte big-endian array
+        const counterBytes = new ArrayBuffer(8);
+        const counterView = new DataView(counterBytes);
+        counterView.setUint32(0, 0, false); // High 32 bits
+        counterView.setUint32(4, counter, false); // Low 32 bits
+
+        // Generate HMAC-SHA1
+        const key = await crypto.subtle.importKey(
+          "raw",
+          secretBytes,
+          { name: "HMAC", hash: "SHA-1" },
+          false,
+          ["sign"]
+        );
+
+        const signature = await crypto.subtle.sign("HMAC", key, counterBytes);
+        const signatureArray = new Uint8Array(signature);
+
+        // Extract 4-byte dynamic binary code
+        const offset = signatureArray[signatureArray.length - 1] & 0x0f;
+        const code =
+          (((signatureArray[offset] & 0x7f) << 24) |
+            ((signatureArray[offset + 1] & 0xff) << 16) |
+            ((signatureArray[offset + 2] & 0xff) << 8) |
+            (signatureArray[offset + 3] & 0xff)) %
+          1000000;
+
+        const codeStr = code.toString().padStart(6, "0");
+
+        // Return debug info
+        return {
+          code: codeStr,
+          debug: {
+            secret: secret,
+            secretBytes: Array.from(secretBytes).map(b => b.toString(16).padStart(2, '0')).join(''),
+            epoch: epoch,
+            timeStep: timeStep,
+            counter: counter,
+            counterHex: counter.toString(16).padStart(16, '0'),
+            hmacHex: Array.from(signatureArray).map(b => b.toString(16).padStart(2, '0')).join(''),
+            offset: offset,
+            dynamicBinary: ((signatureArray[offset] & 0x7f) << 24) |
+              ((signatureArray[offset + 1] & 0xff) << 16) |
+              ((signatureArray[offset + 2] & 0xff) << 8) |
+              (signatureArray[offset + 3] & 0xff),
+            finalCode: code
+          }
+        };
+      }
+    }
+
+    const totpDebugger = new TOTPDebugger();
+    let liveInterval = null;
+
+    async function generateDebugTOTP() {
+      const secret = document.getElementById('secret').value.trim();
+      const timeStep = parseInt(document.getElementById('timestep').value);
+      const testTime = document.getElementById('testtime').value ? parseInt(document.getElementById('testtime').value) : null;
+
+      if (!secret) {
+        alert('Please enter a secret');
+        return;
+      }
+
+      try {
+        const result = await totpDebugger.generateTOTP(secret, timeStep, testTime);
+        displayDebugInfo(result);
+      } catch (error) {
+        document.getElementById('debug-output').innerHTML = `
+                    <div class="result error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+      }
+    }
+
+    function displayDebugInfo(result) {
+      const debug = result.debug;
+      document.getElementById('debug-output').innerHTML = `
+                <div class="result success">
+                    <div class="code-display">${result.code}</div>
+                </div>
+                
+                <table class="debug-table">
+                    <tr><th>Parameter</th><th>Value</th><th>Description</th></tr>
+                    <tr><td>Secret</td><td>${debug.secret}</td><td>Base32 encoded secret</td></tr>
+                    <tr><td>Secret (hex)</td><td>${debug.secretBytes}</td><td>Secret as hex bytes</td></tr>
+                    <tr><td>Unix Time</td><td>${debug.epoch}</td><td>Current timestamp</td></tr>
+                    <tr><td>Time Step</td><td>${debug.timeStep}s</td><td>TOTP period</td></tr>
+                    <tr><td>Counter (T)</td><td>${debug.counter}</td><td>T = floor(time / step)</td></tr>
+                    <tr><td>Counter (hex)</td><td>${debug.counterHex}</td><td>8-byte big-endian</td></tr>
+                    <tr><td>HMAC-SHA1</td><td>${debug.hmacHex}</td><td>20-byte signature</td></tr>
+                    <tr><td>Offset</td><td>${debug.offset}</td><td>Last 4 bits of HMAC</td></tr>
+                    <tr><td>Dynamic Binary</td><td>${debug.dynamicBinary}</td><td>4-byte value at offset</td></tr>
+                    <tr><td>Final Code</td><td>${debug.finalCode}</td><td>After mod 1000000</td></tr>
+                    <tr><td>Padded Code</td><td>${result.code}</td><td>6-digit string</td></tr>
+                </table>
+            `;
+    }
+
+    async function testVector(secret, time, expected) {
+      try {
+        const result = await totpDebugger.generateTOTP(secret, 30, time);
+        const success = result.code === expected;
+
+        document.getElementById('debug-output').innerHTML = `
+                    <div class="result ${success ? 'success' : 'error'}">
+                        <h3>Test Vector Result</h3>
+                        <div>Expected: <strong>${expected}</strong></div>
+                        <div>Generated: <strong>${result.code}</strong></div>
+                        <div>Status: <strong>${success ? 'PASS ✓' : 'FAIL ✗'}</strong></div>
+                    </div>
+                `;
+
+        if (!success) {
+          displayDebugInfo(result);
+        }
+      } catch (error) {
+        document.getElementById('debug-output').innerHTML = `
+                    <div class="result error">
+                        <strong>Error:</strong> ${error.message}
+                    </div>
+                `;
+      }
+    }
+
+    async function startLiveMode() {
+      if (liveInterval) return;
+
+      document.getElementById('status').textContent = 'Running';
+
+      liveInterval = setInterval(async () => {
+        const secret = document.getElementById('secret').value.trim();
+        const timeStep = parseInt(document.getElementById('timestep').value);
+
+        if (!secret) return;
+
+        try {
+          const result = await totpDebugger.generateTOTP(secret, timeStep);
+          const now = Math.floor(Date.now() / 1000);
+          const remaining = timeStep - (now % timeStep);
+
+          document.getElementById('live-code').textContent = result.code;
+          document.getElementById('remaining').textContent = remaining;
+          document.getElementById('current-time').textContent = now;
+          document.getElementById('time-step').textContent = result.debug.counter;
+        } catch (error) {
+          document.getElementById('live-code').textContent = 'ERROR';
+        }
+      }, 1000);
+    }
+
+    function stopLiveMode() {
+      if (liveInterval) {
+        clearInterval(liveInterval);
+        liveInterval = null;
+        document.getElementById('status').textContent = 'Stopped';
+      }
+    }
+
+    // Initialize
+    document.addEventListener('DOMContentLoaded', () => {
+      // Auto-start live mode
+      startLiveMode();
+    });
+  </script>
+</body>
+
+</html>

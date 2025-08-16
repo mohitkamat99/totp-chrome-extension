@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html>
+
+<head>
+  <title>Icon Generator</title>
+</head>
+
+<body>
+  <canvas id="canvas" width="128" height="128" style="border: 1px solid #ccc;"></canvas>
+  <br><br>
+  <button onclick="downloadIcon(16)">Download 16x16</button>
+  <button onclick="downloadIcon(32)">Download 32x32</button>
+  <button onclick="downloadIcon(48)">Download 48x48</button>
+  <button onclick="downloadIcon(128)">Download 128x128</button>
+
+  <script>
+    function drawIcon(size) {
+      const canvas = document.getElementById('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+
+      // Background circle
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2, size / 2.2, 0, 2 * Math.PI);
+      ctx.fill();
+
+      // Lock body
+      const lockSize = size * 0.3;
+      ctx.fillStyle = 'white';
+      ctx.fillRect(size / 2 - lockSize / 2, size / 2 - lockSize / 4, lockSize, lockSize * 0.8);
+
+      // Lock shackle
+      ctx.strokeStyle = 'white';
+      ctx.lineWidth = size * 0.05;
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2 - lockSize / 4, lockSize / 3, Math.PI, 0, false);
+      ctx.stroke();
+
+      // Keyhole
+      ctx.fillStyle = '#2563eb';
+      ctx.beginPath();
+      ctx.arc(size / 2, size / 2 + lockSize / 8, size * 0.03, 0, 2 * Math.PI);
+      ctx.fill();
+    }
+
+    function downloadIcon(size) {
+      drawIcon(size);
+      const canvas = document.getElementById('canvas');
+      const link = document.createElement('a');
+      link.download = `icon${size}.png`;
+      link.href = canvas.toDataURL();
+      link.click();
+    }
+
+    // Draw initial icon
+    drawIcon(128);
+  </script>
+</body>
+
+</html>

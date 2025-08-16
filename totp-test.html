@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TOTP Test & Debug</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 20px;
+      background: #f5f5f5;
+    }
+
+    .container {
+      background: white;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+      margin-bottom: 20px;
+    }
+
+    .test-result {
+      background: #f0f9ff;
+      border: 1px solid #0ea5e9;
+      padding: 15px;
+      border-radius: 6px;
+      margin: 10px 0;
+    }
+
+    .error {
+      background: #fef2f2;
+      border: 1px solid #ef4444;
+      color: #dc2626;
+    }
+
+    .success {
+      background: #f0fdf4;
+      border: 1px solid #22c55e;
+      color: #16a34a;
+    }
+
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 10px 20px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin: 5px;
+    }
+
+    button:hover {
+      background: #1d4ed8;
+    }
+
+    input {
+      width: 100%;
+      padding: 8px;
+      border: 1px solid #ddd;
+      border-radius: 4px;
+      margin: 5px 0;
+    }
+
+    .code-display {
+      font-family: 'Courier New', monospace;
+      font-size: 24px;
+      font-weight: bold;
+      text-align: center;
+      padding: 20px;
+      background: #f8f9fa;
+      border-radius: 8px;
+      margin: 10px 0;
+    }
+
+    .timer {
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 8px;
+      background: #e5e7eb;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: #10b981;
+      transition: width 1s linear;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="container">
+    <h1>🔐 TOTP Test & Debug</h1>
+    <p>Use this page to test and debug TOTP generation before using the extension.</p>
+
+    <h3>Test with Known Vector</h3>
+    <button onclick="testKnownVector()">Test RFC 6238 Vector</button>
+    <div id="known-result" class="test-result" style="display: none;"></div>
+
+    <h3>Test Custom Secret</h3>
+    <input type="text" id="custom-secret" placeholder="Enter your base32 secret (e.g., JBSWY3DPEHPK3PXP)"
+      value="JBSWY3DPEHPK3PXP">
+    <input type="text" id="account-name" placeholder="Account name (e.g., Google)" value="Test Account">
+    <button onclick="testCustomSecret()">Generate TOTP</button>
+    <button onclick="addToExtension()">Add to Extension</button>
+
+    <div id="custom-result" class="test-result" style="display: none;"></div>
+
+    <h3>Live TOTP Display</h3>
+    <div id="live-display" style="display: none;">
+      <div class="code-display" id="current-code">------</div>
+      <div class="timer">
+        <div>Time remaining: <span id="time-remaining">30</span>s</div>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+      </div>
+    </div>
+
+    <h3>Comparison with Google Authenticator</h3>
+    <div class="test-result">
+      <strong>Instructions:</strong>
+      <ol>
+        <li>Add the secret "JBSWY3DPEHPK3PXP" to Google Authenticator</li>
+        <li>Compare the generated codes - they should match exactly</li>
+        <li>The codes should change every 30 seconds at the same time</li>
+      </ol>
+    </div>
+  </div>
+
+  <script src="popup.js"></script>
+  <script>
+    let currentSecret = '';
+    let updateInterval = null;
+
+    async function testKnownVector() {
+      const resultDiv = document.getElementById('known-result');
+      resultDiv.style.display = 'block';
+
+      try {
+        const code = await testTOTP();
+        resultDiv.className = 'test-result success';
+        resultDiv.innerHTML = `
+                    <strong>Success!</strong><br>
+                    Generated code: <strong>${code}</strong><br>
+                    <small>This should match the code from Google Authenticator for secret "JBSWY3DPEHPK3PXP"</small>
+                `;
+      } catch (error) {
+        resultDiv.className = 'test-result error';
+        resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+      }
+    }
+
+    async function testCustomSecret() {
+      const secret = document.getElementById('custom-secret').value.trim();
+      const resultDiv = document.getElementById('custom-result');
+
+      if (!secret) {
+        alert('Please enter a secret');
+        return;
+      }
+
+      resultDiv.style.display = 'block';
+
+      try {
+        const code = await totpGenerator.generateTOTP(secret);
+        currentSecret = secret;
+
+        resultDiv.className = 'test-result success';
+        resultDiv.innerHTML = `
+                    <strong>Generated TOTP:</strong> <strong>${code}</strong><br>
+                    <small>Secret: ${secret}</small>
+                `;
+
+        startLiveDisplay();
+      } catch (error) {
+        resultDiv.className = 'test-result error';
+        resultDiv.innerHTML = `<strong>Error:</strong> ${error.message}`;
+        console.error('TOTP Generation Error:', error);
+      }
+    }
+
+    async function addToExtension() {
+      const secret = document.getElementById('custom-secret').value.trim();
+      const name = document.getElementById('account-name').value.trim();
+
+      if (!secret || !name) {
+        alert('Please enter both account name and secret');
+        return;
+      }
+
+      try {
+        await totpGenerator.addAccount(name, secret);
+        alert(`Account "${name}" added successfully!`);
+      } catch (error) {
+        alert(`Error adding account: ${error.message}`);
+      }
+    }
+
+    function startLiveDisplay() {
+      const liveDiv = document.getElementById('live-display');
+      liveDiv.style.display = 'block';
+
+      if (updateInterval) {
+        clearInterval(updateInterval);
+      }
+
+      updateLiveDisplay();
+      updateInterval = setInterval(updateLiveDisplay, 1000);
+    }
+
+    async function updateLiveDisplay() {
+      if (!currentSecret) return;
+
+      try {
+        const code = await totpGenerator.generateTOTP(currentSecret);
+        document.getElementById('current-code').textContent = code;
+
+        const now = Math.floor(Date.now() / 1000);
+        const timeStep = 30;
+        const remaining = timeStep - (now % timeStep);
+        const progress = ((now % timeStep) / timeStep) * 100;
+
+        document.getElementById('time-remaining').textContent = remaining;
+        document.getElementById('progress-fill').style.width = progress + '%';
+
+      } catch (error) {
+        document.getElementById('current-code').textContent = 'ERROR';
+        console.error('Live update error:', error);
+      }
+    }
+
+    // Debug function
+    window.debugTOTP = async function (secret) {
+      const currentTime = Math.floor(Date.now() / 1000);
+      const timeStep = Math.floor(currentTime / 30);
+
+      console.group('TOTP Debug');
+      console.log('Secret:', secret);
+      console.log('Current Unix time:', currentTime);
+      console.log('Time step (T):', timeStep);
+      console.log('Time remaining:', 30 - (currentTime % 30));
+
+      try {
+        const code = await totpGenerator.generateTOTP(secret);
+        console.log('Generated code:', code);
+      } catch (error) {
+        console.error('Generation failed:', error);
+      }
+
+      console.groupEnd();
+    };
+  </script>
+</body>
+
+</html>

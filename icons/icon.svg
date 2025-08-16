@@ -1,0 +1,25 @@
+<svg width="128" height="128" viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+  <!-- Background circle -->
+  <circle cx="64" cy="64" r="60" fill="#2563eb" stroke="#1d4ed8" stroke-width="4"/>
+  
+  <!-- Lock icon -->
+  <g transform="translate(64, 64)">
+    <!-- Lock body -->
+    <rect x="-12" y="-4" width="24" height="20" rx="2" fill="white"/>
+    
+    <!-- Lock shackle -->
+    <path d="M -8 -4 Q -8 -16 0 -16 Q 8 -16 8 -4" 
+          stroke="white" stroke-width="3" fill="none"/>
+    
+    <!-- Keyhole -->
+    <circle cx="0" cy="4" r="3" fill="#2563eb"/>
+    <rect x="-1" y="6" width="2" height="6" fill="#2563eb"/>
+  </g>
+  
+  <!-- Timer indicator -->
+  <circle cx="64" cy="64" r="50" stroke="white" stroke-width="2" fill="none" opacity="0.5" 
+          stroke-dasharray="20 5" stroke-dashoffset="0">
+    <animateTransform attributeName="transform" type="rotate" 
+                      values="0 64 64;360 64 64" dur="30s" repeatCount="indefinite"/>
+  </circle>
+</svg>

@@ -1,12 +1,14 @@
 {
-  "name": "pk-ai-search",
-  "version": "0.1.0",
+  "name": "totp-chrome-extension",
+  "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "next dev --turbopack",
-    "build": "next build",
+    "build": "next build && npm run build:extension",
+    "build:extension": "mkdir -p dist && cp manifest.json popup.html popup.js background.js content.js dist/ && cp -r icons dist/",
     "start": "next start",
-    "lint": "next lint"
+    "lint": "next lint",
+    "zip": "cd dist && zip -r ../totp-extension.zip *"
   },
   "dependencies": {
     "react": "19.1.0",
